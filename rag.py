@@ -1,6 +1,7 @@
 import requests
 import math
 from agent import run_agent
+import os
 EMBED_URL = "http://localhost:11434/api/embed"
 
 
@@ -16,10 +17,24 @@ def similarity(a, b):
     size_b = math.sqrt(sum(y * y for y in b))    # "length" of arrow b
     return dot / (size_a * size_b)
 
+# Load every .txt and .md file in a folder and split them into chunks.
+# Also remember which file each chunk comes from.
+def load_chunks(folder):
+    chunks = []
+    sources = []
+    for name in os.listdir(folder):
+        if not name.endswith((".txt", ".md")):
+            continue  # skip other files
+        with open(os.path.join(folder, name), "r", encoding="utf-8") as f:
+            for p in f.read().split("\n\n"):
+                if p.strip():
+                    chunks.append(p.strip())
+                    sources.append(name)
+    return chunks, sources
 
-# 1. Load the document and split it into chunks (one paragraph = one chunk)
-with open("docs/notes.txt", "r", encoding="utf-8") as f:
-    chunks = [p.strip() for p in f.read().split("\n\n") if p.strip()]
+# 1. Load all documents
+chunks, sources = load_chunks("docs")
+print(f"Loaded {len(chunks)} chunks")
 
 # 2. Embed every chunk once
 chunk_vectors = [embed(c) for c in chunks]
@@ -29,14 +44,21 @@ question = input("Question: ")
 q_vector = embed(question)
 scores = [similarity(q_vector, v) for v in chunk_vectors]
 
-# 4. Take the chunk with the highest score
-best = scores.index(max(scores))
-print("Best chunk:", chunks[best])
-print("Score:", round(max(scores), 2))
+# 4. Sort chunks by score (best first) and keep the top 3
+# 4. Keep the top 3, but only chunks that are similar enough
+MIN_SCORE = 0.6
+pairs = sorted(zip(scores, chunks, sources), reverse=True)
+top_chunks = [chunk for score, chunk, source in pairs[:3] if score >= MIN_SCORE]
+context = "\n\n".join(top_chunks)
+
+print("\nTop chunks:")
+for score, chunk, source in pairs[:3]:
+    print(f"  {round(score, 3)}  [{source}]  {chunk}")
+
 # 5. Generation: give the best chunk + the question to the AI
 RAG_PROMPT = (
-    "Answer the question using only the context. "
+    "Answer only the question that is asked, using only the context. "
+    "Ignore parts of the context that are not about the question. "
     "If the answer is not in the context, say: I don't know."
 )
-answer = run_agent(RAG_PROMPT, f"Context:\n{chunks[best]}\n\nQuestion: {question}")
-print("\nAI:", answer)
+answer = run_agent(RAG_PROMPT, f"Context:\n{context}\n\nQuestion: {question}")
