@@ -2,6 +2,7 @@ import requests
 import math
 from agent import run_agent
 import os
+import json
 EMBED_URL = "http://localhost:11434/api/embed"
 
 
@@ -32,12 +33,35 @@ def load_chunks(folder):
                     sources.append(name)
     return chunks, sources
 
+CACHE_FILE = "embeddings_cache.json"
+
+
+# Embed the chunks, but reuse the vectors we saved last time
+def embed_chunks(chunks):
+    cache = {}
+    if os.path.exists(CACHE_FILE):
+        with open(CACHE_FILE, "r", encoding="utf-8") as f:
+            cache = json.load(f)  # {chunk text: vector}
+
+    new = 0
+    vectors = []
+    for c in chunks:
+        if c not in cache:  # new or changed chunk -> embed it
+            cache[c] = embed("search_document: " + c)
+            new += 1
+        vectors.append(cache[c])
+
+    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(cache, f)
+
+    print(f"Embedded {new} new chunks, {len(chunks) - new} from cache")
+    return vectors
 # 1. Load all documents
 chunks, sources = load_chunks("docs")
 print(f"Loaded {len(chunks)} chunks")
 
-# 2. Embed every chunk once
-chunk_vectors = [embed(c) for c in chunks]
+# 2. Embed every chunk (uses the cache)
+chunk_vectors = embed_chunks(chunks)
 
 # 3. Embed the question and score every chunk
 question = input("Question: ")
