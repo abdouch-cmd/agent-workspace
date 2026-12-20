@@ -1,4 +1,5 @@
 import os  # library to work with files and folders
+from rag import search_docs  # our RAG code
 WORKSPACE = os.path.abspath("workspace")
 os.makedirs(WORKSPACE, exist_ok=True)
 def safe_path(path):
@@ -81,7 +82,21 @@ TOOLS = [
                 },
                 "required": ["path", "content"],
             },
-        }
+        },
+    }
+    ,  {
+        "type": "function",
+        "function": {
+            "name": "search_docs",
+            "description": "Search the project documentation in the docs folder. Use it to answer questions about the project.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "What to search for, e.g. Which model is used?"}
+                },
+                "required": ["question"],
+            },
+        },
     }
 ]
 # Run the real Python function for the tool the AI asked for
@@ -92,5 +107,7 @@ def run_tool(name, args):
         return list_files()
     elif name == "write_file":
         return write_file(args["path"], args["content"])
+    elif name == "search_docs":
+        return search_docs(args["question"])
     else:
         return "Error: unknown tool."
