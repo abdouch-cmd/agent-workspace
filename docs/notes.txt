@@ -1,0 +1,9 @@
+Agent Workspace is a local multi-agent system built with Python and Ollama.
+
+The Manager agent turns the user's request into one clear task for the developer.
+
+The Dev agent writes Python code and saves it with the write_file tool.
+
+The Reviewer reads solution.py and answers APPROVED or a list of changes.
+
+All tools can only access the workspace folder. This is called a sandbox.
